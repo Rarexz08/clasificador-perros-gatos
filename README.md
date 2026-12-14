@@ -28,7 +28,7 @@ Este proyecto implementa el flujo completo de una red neuronal convolucional apl
 ## Estructura del repositorio
 
 ```text
-├── index.html                                      # Interfaz web con cámara en tiempo real y TensorFlow.js (usa carpeta_salida/)
+├── index.html                                      # Interfaz web con selector de modelo (GPU/CPU/Comparar) y TensorFlow.js
 ├── entrenamiento_perros_gatos_Camaton_Pozo.ipynb   # Notebook de entrenamiento (100 épocas en GPU T4) y exportación
 ├── entrenamiento_perros_gatos_Camaton_Pozo2.ipynb  # Notebook de entrenamiento (10 épocas en CPU) y exportación
 ├── carpeta_salida/                                 # Modelo entrenado en GPU (100 épocas) para TensorFlow.js
@@ -55,7 +55,7 @@ Este proyecto implementa el flujo completo de una red neuronal convolucional apl
 ### Opción 1: Desde GitHub Pages (recomendado para celular y PC)
 1. Abre https://rarexz08.github.io/clasificador-perros-gatos/ en el navegador de tu teléfono o computadora.
 2. Acepta el permiso de acceso a la cámara.
-3. Apunta a un perro o un gato (o a una foto en pantalla). Puedes usar el botón **Cambiar cámara** para alternar entre la cámara frontal y trasera en el celular.
+3. Apunta a un perro o un gato (o a una foto en pantalla). Puedes usar el botón **Cambiar cámara** para alternar entre la cámara frontal y trasera en el celular, y los botones **Modelo GPU (100 épocas)**, **Modelo CPU (10 épocas)** o **Comparar ambos** para ver la diferencia entre los dos modelos entrenados.
 
 ### Opción 2: En entorno local
 1. Clona el repositorio:

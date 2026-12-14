@@ -28,9 +28,16 @@
       margin-top: 0.75rem;
     }
 
-    #confianza {
+    #confianza,
+    .confianza-comp {
       font-size: 1.05rem;
       color: #6c757d;
+    }
+
+    .resultado-comp {
+      font-weight: 700;
+      font-size: 2.25rem;
+      line-height: 1.1;
     }
   </style>
 </head>
@@ -43,27 +50,77 @@
     </div>
 
     <div class="row justify-content-center">
-      <div class="col-12 col-md-6 text-center">
+      <div class="col-12 col-md-8 col-lg-6 text-center">
         <!-- Video oculto (playsinline y muted son necesarios en celulares) -->
         <video id="video" playsinline autoplay muted style="width: 1px; height: 1px; position: absolute; opacity: 0;"></video>
 
-        <div class="mb-3">
+        <div class="d-flex flex-wrap justify-content-center gap-2 mb-2">
           <button class="btn btn-primary" id="cambiar-camara" onclick="cambiarCamara()">
             Cambiar c&aacute;mara
           </button>
+          <div class="btn-group" role="group" aria-label="Selector de modelo">
+            <button type="button" class="btn btn-dark active" id="btn-modelo-gpu" onclick="seleccionarModo('gpu')">
+              Modelo GPU (100 &eacute;pocas)
+            </button>
+            <button type="button" class="btn btn-outline-dark" id="btn-modelo-cpu" onclick="seleccionarModo('cpu')">
+              Modelo CPU (10 &eacute;pocas)
+            </button>
+            <button type="button" class="btn btn-outline-dark" id="btn-modelo-ambos" onclick="seleccionarModo('ambos')">
+              Comparar ambos
+            </button>
+          </div>
         </div>
+
+        <p id="info-modelo" class="small text-muted mb-3"></p>
 
         <canvas id="canvas" width="400" height="400"></canvas>
         <canvas id="otrocanvas" width="100" height="100" style="display: none;"></canvas>
 
-        <div id="resultado">--</div>
-        <div id="confianza" class="mb-2">Esperando c&aacute;mara y modelo...</div>
+        <div id="vista-individual">
+          <div id="resultado">--</div>
+          <div id="confianza" class="mb-2">Esperando c&aacute;mara y modelo...</div>
 
-        <div class="progress mx-auto" style="max-width: 320px; height: 10px;">
-          <div id="barra-confianza" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+          <div class="progress mx-auto" style="max-width: 320px; height: 10px;">
+            <div id="barra-confianza" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="vista-comparacion" class="d-none mt-3">
+          <div class="mb-2">
+            <span id="badge-coincidencia" class="badge text-bg-secondary">Esperando c&aacute;mara...</span>
+          </div>
+          <div class="row g-3 text-center">
+            <div class="col-12 col-sm-6">
+              <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                  <div class="small fw-semibold text-muted">GPU T4 &middot; 100 &eacute;pocas</div>
+                  <div class="text-muted mb-1" style="font-size: 0.78rem;">Validaci&oacute;n: 87.62%</div>
+                  <div id="resultado-gpu" class="resultado-comp">--</div>
+                  <div id="confianza-gpu" class="confianza-comp mb-2">Esperando...</div>
+                  <div class="progress" style="height: 10px;">
+                    <div id="barra-gpu" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                  <div class="small fw-semibold text-muted">CPU &middot; 10 &eacute;pocas</div>
+                  <div class="text-muted mb-1" style="font-size: 0.78rem;">Validaci&oacute;n: 74.31%</div>
+                  <div id="resultado-cpu" class="resultado-comp">--</div>
+                  <div id="confianza-cpu" class="confianza-comp mb-2">Esperando...</div>
+                  <div class="progress" style="height: 10px;">
+                    <div id="barra-cpu" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="mensaje-error" class="alert alert-danger mt-3 d-none" role="alert"></div>
+        <div id="mensaje-error-modelo" class="alert alert-danger mt-3 d-none" role="alert"></div>
       </div>
     </div>
   </main>
@@ -77,36 +134,130 @@
     const otrocanvas = document.getElementById("otrocanvas");
     const ctx = canvas.getContext("2d");
     const estadoModeloEl = document.getElementById("estado-modelo");
+    const infoModeloEl = document.getElementById("info-modelo");
+    const vistaIndividualEl = document.getElementById("vista-individual");
+    const vistaComparacionEl = document.getElementById("vista-comparacion");
     const resultadoEl = document.getElementById("resultado");
     const confianzaEl = document.getElementById("confianza");
     const barraConfianzaEl = document.getElementById("barra-confianza");
+    const badgeCoincidenciaEl = document.getElementById("badge-coincidencia");
+    const resultadoGpuEl = document.getElementById("resultado-gpu");
+    const confianzaGpuEl = document.getElementById("confianza-gpu");
+    const barraGpuEl = document.getElementById("barra-gpu");
+    const resultadoCpuEl = document.getElementById("resultado-cpu");
+    const confianzaCpuEl = document.getElementById("confianza-cpu");
+    const barraCpuEl = document.getElementById("barra-cpu");
     const mensajeErrorEl = document.getElementById("mensaje-error");
+    const mensajeErrorModeloEl = document.getElementById("mensaje-error-modelo");
+
+    const MODELOS_INFO = {
+      gpu: {
+        nombre: "Modelo GPU (100 épocas)",
+        ruta: "carpeta_salida/model.json",
+        detalle: "Colab GPU Tesla T4 · 100 épocas · Precisión val: 87.62% · Pérdida: 0.2937"
+      },
+      cpu: {
+        nombre: "Modelo CPU (10 épocas)",
+        ruta: "carpeta_salida2/model.json",
+        detalle: "Colab CPU · 10 épocas · Precisión val: 74.31% · Pérdida: 0.5169"
+      }
+    };
+
+    const botonesModo = {
+      gpu: document.getElementById("btn-modelo-gpu"),
+      cpu: document.getElementById("btn-modelo-cpu"),
+      ambos: document.getElementById("btn-modelo-ambos")
+    };
 
     let currentStream = null;
     let facingMode = "environment"; // En celular inicia con la cámara trasera; en PC usa la webcam
-    let modelo = null;
+    let modoActivo = "gpu";
+    let solicitudCargaId = 0;
+    let bucleIniciado = false;
+    const modelosCargados = { gpu: null, cpu: null };
+    const cargasEnCurso = { gpu: null, cpu: null };
 
-    function mostrarError(texto) {
-      mensajeErrorEl.textContent = texto;
-      mensajeErrorEl.classList.remove("d-none");
+    function mostrarError(texto, el = mensajeErrorEl) {
+      el.textContent = texto;
+      el.classList.remove("d-none");
     }
 
-    (async () => {
+    function ocultarError(el = mensajeErrorModeloEl) {
+      el.classList.add("d-none");
+    }
+
+    async function obtenerModelo(clave) {
+      if (modelosCargados[clave]) return modelosCargados[clave];
+      if (!cargasEnCurso[clave]) {
+        const info = MODELOS_INFO[clave];
+        cargasEnCurso[clave] = tf.loadLayersModel(info.ruta)
+          .then((modeloCargado) => {
+            modelosCargados[clave] = modeloCargado;
+            return modeloCargado;
+          })
+          .finally(() => {
+            cargasEnCurso[clave] = null;
+          });
+      }
+      return cargasEnCurso[clave];
+    }
+
+    function actualizarBotonesModo(modo) {
+      Object.entries(botonesModo).forEach(([clave, btn]) => {
+        const activo = clave === modo;
+        btn.classList.toggle("active", activo);
+        btn.classList.toggle("btn-dark", activo);
+        btn.classList.toggle("btn-outline-dark", !activo);
+      });
+
+      const esComparacion = modo === "ambos";
+      vistaIndividualEl.classList.toggle("d-none", esComparacion);
+      vistaComparacionEl.classList.toggle("d-none", !esComparacion);
+
+      infoModeloEl.textContent = esComparacion
+        ? "Comparando en vivo: GPU (100 épocas · 87.62%) vs CPU (10 épocas · 74.31%)"
+        : MODELOS_INFO[modo].detalle;
+    }
+
+    async function seleccionarModo(nuevoModo) {
+      modoActivo = nuevoModo;
+      const miSolicitud = ++solicitudCargaId;
+      actualizarBotonesModo(nuevoModo);
+
+      const clavesRequeridas = nuevoModo === "ambos" ? ["gpu", "cpu"] : [nuevoModo];
+      const faltaCargar = clavesRequeridas.some((c) => !modelosCargados[c]);
+
+      if (faltaCargar) {
+        estadoModeloEl.textContent = nuevoModo === "ambos"
+          ? "Cargando ambos modelos..."
+          : `Cargando ${MODELOS_INFO[nuevoModo].nombre}...`;
+        estadoModeloEl.className = "badge text-bg-warning";
+      }
+
       try {
-        console.log("Cargando modelo...");
-        modelo = await tf.loadLayersModel("carpeta_salida/model.json");
-        console.log("Modelo cargado correctamente");
-        estadoModeloEl.textContent = "Modelo cargado";
+        await Promise.all(clavesRequeridas.map((c) => obtenerModelo(c)));
+        if (miSolicitud !== solicitudCargaId) return;
+
+        ocultarError(mensajeErrorModeloEl);
+        estadoModeloEl.textContent = nuevoModo === "ambos"
+          ? "Ambos modelos cargados"
+          : `${MODELOS_INFO[nuevoModo].nombre} cargado`;
         estadoModeloEl.className = "badge text-bg-success";
       } catch (err) {
         console.error("Error al cargar el modelo:", err);
+        if (miSolicitud !== solicitudCargaId) return;
+
         estadoModeloEl.textContent = "Error al cargar modelo";
         estadoModeloEl.className = "badge text-bg-danger";
+        const rutas = clavesRequeridas.map((c) => MODELOS_INFO[c].ruta).join(" / ");
         mostrarError(
-          "No se pudo cargar carpeta_salida/model.json. Asegúrate de abrir la página desde un servidor HTTP/HTTPS (no doble clic al archivo)."
+          `No se pudo cargar ${rutas}. Asegúrate de abrir la página desde un servidor HTTP/HTTPS (no doble clic al archivo).`,
+          mensajeErrorModeloEl
         );
       }
-    })();
+    }
+
+    seleccionarModo("gpu");
 
     window.onload = function () {
       mostrarCamara();
@@ -134,8 +285,11 @@
           currentStream = stream;
           video.srcObject = currentStream;
           mensajeErrorEl.classList.add("d-none");
-          procesarCamara();
-          predecir();
+          if (!bucleIniciado) {
+            bucleIniciado = true;
+            procesarCamara();
+            predecir();
+          }
         })
         .catch(function (err) {
           // Si falla "environment" (por ejemplo en algunas PC), reintenta con cualquier cámara
@@ -170,53 +324,92 @@
       setTimeout(procesarCamara, 20);
     }
 
+    function interpretarPrediccion(valor) {
+      if (valor <= 0.5) {
+        return {
+          respuesta: "Gato",
+          porcentaje: ((1 - valor) * 100).toFixed(1),
+          claseBarra: "progress-bar bg-info"
+        };
+      }
+      return {
+        respuesta: "Perro",
+        porcentaje: (valor * 100).toFixed(1),
+        claseBarra: "progress-bar bg-success"
+      };
+    }
+
+    function actualizarTarjeta(resEl, confEl, barraEl, valor) {
+      const { respuesta, porcentaje, claseBarra } = interpretarPrediccion(valor);
+      resEl.textContent = respuesta;
+      confEl.textContent = `Confianza: ${porcentaje}%`;
+      barraEl.className = claseBarra;
+      barraEl.style.width = `${porcentaje}%`;
+      return respuesta;
+    }
+
+    function extraerEntradaNormalizada() {
+      resample_single(canvas, 100, 100, otrocanvas);
+
+      const ctx2 = otrocanvas.getContext("2d");
+      const imgData = ctx2.getImageData(0, 0, 100, 100);
+
+      const arr = [];
+      let arr100 = [];
+
+      for (let p = 0; p < imgData.data.length; p += 4) {
+        const rojo = imgData.data[p] / 255;
+        const verde = imgData.data[p + 1] / 255;
+        const azul = imgData.data[p + 2] / 255;
+
+        // Conversión a escala de grises equivalente a cv2.COLOR_RGB2GRAY
+        const gris = 0.299 * rojo + 0.587 * verde + 0.114 * azul;
+
+        arr100.push([gris]);
+        if (arr100.length === 100) {
+          arr.push(arr100);
+          arr100 = [];
+        }
+      }
+
+      return arr;
+    }
+
     function predecir() {
-      if (modelo !== null && video.readyState === video.HAVE_ENOUGH_DATA) {
-        resample_single(canvas, 100, 100, otrocanvas);
+      const modelosListos = modoActivo === "ambos"
+        ? (modelosCargados.gpu !== null && modelosCargados.cpu !== null)
+        : (modelosCargados[modoActivo] !== null);
 
-        const ctx2 = otrocanvas.getContext("2d");
-        const imgData = ctx2.getImageData(0, 0, 100, 100);
+      if (modelosListos && video.readyState === video.HAVE_ENOUGH_DATA) {
+        const arr = extraerEntradaNormalizada();
 
-        const arr = [];
-        let arr100 = [];
+        if (modoActivo === "ambos") {
+          const [valorGpu, valorCpu] = tf.tidy(() => {
+            const tensor = tf.tensor4d([arr]);
+            const predGpu = modelosCargados.gpu.predict(tensor).dataSync()[0];
+            const predCpu = modelosCargados.cpu.predict(tensor).dataSync()[0];
+            return [predGpu, predCpu];
+          });
 
-        for (let p = 0; p < imgData.data.length; p += 4) {
-          const rojo = imgData.data[p] / 255;
-          const verde = imgData.data[p + 1] / 255;
-          const azul = imgData.data[p + 2] / 255;
+          const respGpu = actualizarTarjeta(resultadoGpuEl, confianzaGpuEl, barraGpuEl, valorGpu);
+          const respCpu = actualizarTarjeta(resultadoCpuEl, confianzaCpuEl, barraCpuEl, valorCpu);
 
-          // Conversión a escala de grises equivalente a cv2.COLOR_RGB2GRAY
-          const gris = 0.299 * rojo + 0.587 * verde + 0.114 * azul;
-
-          arr100.push([gris]);
-          if (arr100.length === 100) {
-            arr.push(arr100);
-            arr100 = [];
+          if (respGpu === respCpu) {
+            badgeCoincidenciaEl.textContent = `Ambos coinciden: ${respGpu}`;
+            badgeCoincidenciaEl.className = "badge text-bg-success";
+          } else {
+            badgeCoincidenciaEl.textContent = "Los modelos discrepan";
+            badgeCoincidenciaEl.className = "badge text-bg-warning";
           }
-        }
-
-        const valor = tf.tidy(() => {
-          const tensor = tf.tensor4d([arr]);
-          const prediccion = modelo.predict(tensor);
-          return prediccion.dataSync()[0];
-        });
-
-        let respuesta;
-        let porcentaje;
-
-        if (valor <= 0.5) {
-          respuesta = "Gato";
-          porcentaje = ((1 - valor) * 100).toFixed(1);
-          barraConfianzaEl.className = "progress-bar bg-info";
         } else {
-          respuesta = "Perro";
-          porcentaje = (valor * 100).toFixed(1);
-          barraConfianzaEl.className = "progress-bar bg-success";
-        }
+          const modeloActual = modelosCargados[modoActivo];
+          const valor = tf.tidy(() => {
+            const tensor = tf.tensor4d([arr]);
+            return modeloActual.predict(tensor).dataSync()[0];
+          });
 
-        resultadoEl.textContent = respuesta;
-        confianzaEl.textContent = `Confianza: ${porcentaje}%`;
-        barraConfianzaEl.style.width = `${porcentaje}%`;
+          actualizarTarjeta(resultadoEl, confianzaEl, barraConfianzaEl, valor);
+        }
       }
 
       setTimeout(predecir, 150);
