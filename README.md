@@ -28,12 +28,25 @@ Este proyecto implementa el flujo completo de una red neuronal convolucional apl
 ## Estructura del repositorio
 
 ```text
-├── index.html                                     # Interfaz web con cámara en tiempo real y TensorFlow.js
-├── entrenamiento_perros_gatos_Camaton_Pozo.ipynb  # Notebook de entrenamiento y exportación (Google Colab)
-└── carpeta_salida/                                # Modelo exportado para TensorFlow.js
-    ├── model.json                                 # Arquitectura del modelo y manifiesto de pesos
-    └── group1-shard1of4.bin ... 4of4.bin          # Pesos entrenados en formato binario
+├── index.html                                      # Interfaz web con cámara en tiempo real y TensorFlow.js (usa carpeta_salida/)
+├── entrenamiento_perros_gatos_Camaton_Pozo.ipynb   # Notebook de entrenamiento (100 épocas en GPU T4) y exportación
+├── entrenamiento_perros_gatos_Camaton_Pozo2.ipynb  # Notebook de entrenamiento (10 épocas en CPU) y exportación
+├── carpeta_salida/                                 # Modelo entrenado en GPU (100 épocas) para TensorFlow.js
+│   ├── model.json                                  # Arquitectura del modelo y manifiesto de pesos
+│   └── group1-shard1of4.bin ... 4of4.bin           # Pesos entrenados en formato binario
+└── carpeta_salida2/                                # Modelo entrenado en CPU (10 épocas) para TensorFlow.js
+    ├── model.json                                  # Arquitectura del modelo y manifiesto de pesos
+    └── group1-shard1of4.bin ... 4of4.bin           # Pesos entrenados en formato binario
 ```
+
+---
+
+## Comparativa de entrenamientos
+
+| Notebook | Entorno | Épocas | Precisión (validación) | Pérdida (validación) | Carpeta exportada |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `entrenamiento_perros_gatos_Camaton_Pozo.ipynb` | Google Colab (GPU Tesla T4) | 100 | 87.62% | 0.2937 | `carpeta_salida/` *(usada en `index.html`)* |
+| `entrenamiento_perros_gatos_Camaton_Pozo2.ipynb` | Google Colab (CPU) | 10 | 74.31% | 0.5169 | `carpeta_salida2/` |
 
 ---
 
@@ -60,5 +73,5 @@ Este proyecto implementa el flujo completo de una red neuronal convolucional apl
 
 ## Tecnologías utilizadas
 
-- **Entrenamiento:** Python, TensorFlow / Keras, `tensorflow_datasets`, OpenCV, NumPy, Matplotlib, Google Colab (GPU T4).
+- **Entrenamiento:** Python, TensorFlow / Keras, `tensorflow_datasets`, OpenCV, NumPy, Matplotlib, Google Colab (GPU T4 y CPU).
 - **Despliegue web:** HTML5, Bootstrap 5, JavaScript, TensorFlow.js, GitHub Pages.
